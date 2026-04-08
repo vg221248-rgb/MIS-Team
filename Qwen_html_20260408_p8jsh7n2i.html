@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vikas MIS - Task Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --primary: #6366f1; --primary-light: #818cf8; --primary-dark: #4f46e5;
+      --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+      --info: #06b6d4; --purple: #8b5cf6;
+      --bg: #0f0f1a; --bg2: #16162a; --bg3: #1e1e35;
+      --card: #1a1a2e; --card2: #22223b;
+      --text: #e8e8f0; --text2: #9898b0;
+      --border: #2d2d4a; --border2: #3d3d5c;
+      --glow: rgba(99, 102, 241, 0.3);
+      --sidebar-w: 260px;
+    }
+    [data-theme="light"] {
+      --bg: #f0f0ff; --bg2: #e8e8f8; --bg3: #ddddf0;
+      --card: #ffffff; --card2: #f5f5ff;
+      --text: #1a1a2e; --text2: #6666a0;
+      --border: #d0d0e8; --border2: #b8b8d8;
+      --glow: rgba(99, 102, 241, 0.15);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+    /* LOGIN */
+    #loginScreen {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.15) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 20%, rgba(139,92,246,0.1) 0%, transparent 50%),
+                  var(--bg);
+    }
+    .login-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 48px 40px;
+      border-radius: 24px;
+      width: 100%; max-width: 420px;
+      box-shadow: 0 0 60px var(--glow), 0 20px 60px rgba(0,0,0,0.4);
+      position: relative; overflow: hidden;
+    }
+    .login-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--purple), var(--info));
+    }
+    .login-logo { text-align: center; margin-bottom: 32px; }
+    .login-logo .logo-icon {
+      width: 64px; height: 64px; background: linear-gradient(135deg, var(--primary), var(--purple));
+      border-radius: 18px; display: flex; align-items: center; justify-content: center;
+      font-size: 28px; margin: 0 auto 16px; box-shadow: 0 8px 24px var(--glow);
+    }
+    .login-logo h2 { font-size: 24px; font-weight: 800; color: var(--text); }
+    .login-logo p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+    .login-input-wrap { position: relative; margin-bottom: 14px; }
+    .login-input-wrap span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; }
+    .login-input-wrap input {
+      width: 100%; padding: 14px 14px 14px 42px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; color: var(--text); font-size: 14px;
+      transition: all 0.2s;
+    }
+    .login-input-wrap input:focus { outline: none; border-color: var(--primary); background: var(--bg3); box-shadow: 0 0 0 3px var(--glow); }
+    .btn-login {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: white; font-size: 15px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s; box-shadow: 0 4px 16px var(--glow);
+      margin-top: 8px;
+    }
+    .btn-login:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--glow); }
+    .toggle-auth { text-align: center; margin-top: 20px; font-size: 13px; color: var(--text2); }
+    .toggle-auth a { color: var(--primary-light); cursor: pointer; text-decoration: none; font-weight: 600; }
+    #authError { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; min-height: 20px; }
+
+    /* APP */
+    #appScreen { display: none; }
+    .app-layout { display: flex; min-height: 100vh; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: var(--sidebar-w); background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 0; position: fixed; height: 100vh;
+      overflow-y: auto; z-index: 100;
+      display: flex; flex-direction: column;
+    }
+    .sidebar-brand {
+      padding: 24px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+      box-shadow: 0 4px 12px var(--glow); flex-shrink: 0;
+    }
+    .brand-text h3 { font-size: 16px; font-weight: 800; }
+    .brand-text p { font-size: 11px; color: var(--text2); margin-top: 2px; }
+    .user-chip {
+      margin: 16px; padding: 10px 14px;
+      background: var(--bg2); border-radius: 10px;
+      font-size: 12px; color: var(--text2);
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border);
+    }
+    .user-chip .dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; flex-shrink: 0; }
+    .nav-section { padding: 8px 12px; }
+    .nav-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text2); padding: 8px 8px 6px; }
+    .nav-btn {
+      width: 100%; padding: 10px 12px; border: none; border-radius: 10px;
+      background: transparent; color: var(--text2); text-align: left;
+      cursor: pointer; font-size: 13px; font-weight: 500; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 10px; transition: all 0.15s;
+    }
+    .nav-btn:hover { background: var(--bg2); color: var(--text); }
+    .nav-btn.active { background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.1)); color: var(--primary-light); border: 1px solid rgba(99,102,241,0.3); }
+    .nav-btn .nav-icon { width: 20px; text-align: center; font-size: 15px; }
+    .sidebar-footer { margin-top: auto; padding: 12px; border-top: 1px solid var(--border); }
+
+    /* MAIN */
+    .main-content { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; }
+    .top-bar {
+      padding: 16px 24px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 90;
+      backdrop-filter: blur(10px);
+    }
+    .top-bar h1 { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .top-bar h1 .tag { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: linear-gradient(135deg, var(--primary), var(--purple)); color: white; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .content-body { padding: 24px; }
+
+    /* NOTIF STATUS */
+    .notif-banner {
+      padding: 12px 16px; border-radius: 12px; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 12px; font-size: 13px;
+      border: 1px solid; font-weight: 500;
+    }
+    .notif-banner.enabled { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: var(--success); }
+    .notif-banner.disabled { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: var(--danger); }
+
+    /* STATS */
+    .stats-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 16px; text-align: center;
+      position: relative; overflow: hidden; transition: transform 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card::after {
+      content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    }
+    .stat-card.s-total::after { background: var(--primary); }
+    .stat-card.s-pending::after { background: var(--warning); }
+    .stat-card.s-done::after { background: var(--success); }
+    .stat-card.s-daily::after { background: var(--info); }
+    .stat-card.s-weekly::after { background: var(--purple); }
+    .stat-card.s-monthly::after { background: var(--warning); }
+    .stat-value { font-size: 30px; font-weight: 800; font-family: 'JetBrains Mono', monospace; margin-bottom: 4px; }
+    .stat-label { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .s-total .stat-value { color: var(--primary-light); }
+    .s-pending .stat-value { color: var(--warning); }
+    .s-done .stat-value { color: var(--success); }
+    .s-daily .stat-value { color: var(--info); }
+    .s-weekly .stat-value { color: var(--purple); }
+    .s-monthly .stat-value { color: var(--warning); }
+
+    /* CHARTS */
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .chart-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 16px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+    .chart-wrap { height: 200px; }
+
+    /* FORM */
+    .form-section {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 24px; margin-bottom: 24px;
+      position: relative; overflow: hidden;
+    }
+    .form-section::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--purple));
+    }
+    .form-title { font-size: 16px; font-weight: 800; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-grid.two { grid-template-columns: 1fr 1fr; }
+    .form-grid.full { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text2); }
+    input, select, textarea {
+      padding: 11px 14px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); font-size: 14px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: all 0.2s; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary); background: var(--bg3);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    select option { background: var(--bg2); }
+    .form-actions { display: flex; gap: 10px; margin-top: 16px; align-items: center; }
+    .reminder-hint {
+      margin-top: 12px; padding: 12px 14px;
+      background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+      border-radius: 10px; font-size: 12px; color: var(--primary-light);
+    }
+
+    /* BUTTONS */
+    .btn {
+      padding: 10px 18px; border: none; border-radius: 10px; cursor: pointer;
+      font-weight: 700; font-size: 13px; display: inline-flex; align-items: center;
+      gap: 6px; transition: all 0.15s; font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--purple)); color: white; box-shadow: 0 4px 12px var(--glow); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-warning { background: var(--warning); color: #1a1a00; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-ghost { background: var(--bg2); border: 1px solid var(--border); color: var(--text2); }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+
+    /* FILTERS */
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .filter-bar .section-title { font-size: 16px; font-weight: 800; margin-right: 8px; }
+    .filter-btn {
+      padding: 7px 14px; border: 1px solid var(--border); border-radius: 20px;
+      background: var(--card); color: var(--text2); cursor: pointer; font-size: 12px;
+      font-weight: 600; transition: all 0.15s; font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .filter-btn:hover { border-color: var(--primary); color: var(--primary-light); }
+    .filter-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+
+    /* TASK LIST */
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
+    .task-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      display: flex; align-items: flex-start; gap: 16px;
+      transition: all 0.2s; position: relative; overflow: hidden;
+    }
+    .task-card:hover { border-color: var(--border2); transform: translateX(2px); }
+    .task-card.active-now {
+      border-left: 3px solid var(--danger);
+      background: linear-gradient(135deg, rgba(239,68,68,0.05), var(--card));
+      animation: pulse-card 2s infinite;
+    }
+    @keyframes pulse-card {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.1); }
+      50% { box-shadow: 0 0 0 6px rgba(239,68,68,0); }
+    }
+    .task-card.done-card { opacity: 0.65; }
+    .task-left { flex: 1; min-width: 0; }
+    .task-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .task-title { font-size: 15px; font-weight: 700; }
+    .task-meta-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+    .task-meta-row .sep { color: var(--border2); }
+    .task-remarks { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .remark-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #d4a017;
+    }
+    .task-right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; flex-shrink: 0; }
+    .status-select {
+      padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      min-width: 110px; cursor: pointer;
+    }
+    .task-btns { display: flex; gap: 6px; }
+
+    /* BADGES */
+    .badge {
+      padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .b-pending { background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .b-progress { background: rgba(99,102,241,0.15); color: var(--primary-light); border: 1px solid rgba(99,102,241,0.3); }
+    .b-done { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid rgba(16,185,129,0.3); }
+    .b-high { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+    .b-medium { background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .b-low { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid rgba(16,185,129,0.3); }
+    .b-daily { background: rgba(6,182,212,0.15); color: var(--info); border: 1px solid rgba(6,182,212,0.3); }
+    .b-weekly { background: rgba(139,92,246,0.15); color: var(--purple); border: 1px solid rgba(139,92,246,0.3); }
+    .b-monthly { background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .b-active { background: rgba(239,68,68,0.2); color: var(--danger); border: 1px solid var(--danger); animation: blink 1.2s infinite; }
+    .b-upcoming { background: rgba(6,182,212,0.15); color: var(--info); border: 1px solid rgba(6,182,212,0.3); }
+    .b-passed { background: rgba(239,68,68,0.1); color: #ff8080; border: 1px solid rgba(239,68,68,0.2); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+    /* EMPTY STATE */
+    .empty-state { padding: 60px 20px; text-align: center; color: var(--text2); }
+    .empty-state .empty-icon { font-size: 52px; margin-bottom: 16px; opacity: 0.5; }
+    .empty-state h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+    .empty-state p { font-size: 14px; }
+
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 28px; border-radius: 20px; max-width: 560px; width: 92%;
+      max-height: 88vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-head h3 { font-size: 17px; font-weight: 800; }
+    .modal-close { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; width: 32px; height: 32px; font-size: 18px; cursor: pointer; color: var(--text2); display: flex; align-items: center; justify-content: center; }
+    .remark-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .remark-tag {
+      padding: 8px 14px; background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 20px; font-size: 12px; cursor: pointer; transition: all 0.15s;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .remark-tag:hover, .remark-tag.sel { background: rgba(245,158,11,0.15); border-color: var(--warning); color: var(--warning); }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      padding: 14px 20px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; z-index: 9999;
+      display: none; max-width: 360px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    #toast.show { display: flex; align-items: center; gap: 10px; animation: slideUp 0.3s ease; }
+    #toast.success { background: rgba(16,185,129,0.9); color: white; }
+    #toast.warning { background: rgba(245,158,11,0.9); color: #1a1a00; }
+    #toast.error { background: rgba(239,68,68,0.9); color: white; }
+    #toast.info { background: rgba(99,102,241,0.9); color: white; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    /* WINDOWS NOTIF */
+    .win-notif {
+      position: fixed; top: 20px; right: 20px; width: 340px;
+      background: #1e1e35; border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      z-index: 10000; animation: slideInR 0.3s ease;
+    }
+    @keyframes slideInR { from{transform:translateX(380px);opacity:0} to{transform:translateX(0);opacity:1} }
+    .win-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .win-app { font-size: 11px; color: var(--text2); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .win-close { background: none; border: none; color: var(--text2); font-size: 18px; cursor: pointer; }
+    .win-body { display: flex; gap: 12px; margin-bottom: 12px; }
+    .win-icon { font-size: 28px; }
+    .win-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .win-msg { font-size: 12px; color: var(--text2); line-height: 1.5; }
+    .win-btns { display: flex; gap: 8px; }
+    .win-btn { flex: 1; padding: 8px; border: none; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .win-btn.done { background: var(--success); color: white; }
+    .win-btn.snooze { background: var(--bg3); color: var(--text2); }
+
+    /* MOBILE */
+    .mobile-header {
+      display: none; padding: 14px 16px;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 90;
+      justify-content: space-between; align-items: center;
+    }
+    .hamburger { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text); }
+    .mobile-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 99; }
+    .mobile-overlay.open { display: block; }
+
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform 0.3s; }
+      .sidebar.open { transform: translateX(0); box-shadow: 20px 0 40px rgba(0,0,0,0.5); }
+      .main-content { margin-left: 0; }
+      .mobile-header { display: flex; }
+      .top-bar { display: none; }
+      .stats-row { grid-template-columns: repeat(3, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid.two { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .form-grid.two { grid-template-columns: 1fr; }
+      .task-card { flex-direction: column; }
+      .task-right { flex-direction: row; align-items: center; width: 100%; justify-content: flex-end; }
+      .content-body { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">📊</div>
+      <h2>Vikas MIS</h2>
+      <p>Online Task Manager</p>
+    </div>
+    <div class="login-input-wrap">
+      <span>✉️</span>
+      <input type="email" id="loginEmail" placeholder="Email address">
+    </div>
+    <div class="login-input-wrap">
+      <span>🔒</span>
+      <input type="password" id="loginPassword" placeholder="Password" onkeydown="if(event.key==='Enter')handleAuth()">
+    </div>
+    <button class="btn-login" id="authBtn" onclick="handleAuth()">🚀 Login</button>
+    <div class="toggle-auth">
+      <span id="authToggleText">New here? <a onclick="toggleAuthMode()">Create Account</a></span>
+    </div>
+    <div id="authError"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen">
+  <div class="mobile-overlay" id="mobileOverlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">📊</div>
+      <div class="brand-text">
+        <h3>Vikas MIS</h3>
+        <p>Task Manager</p>
+      </div>
+    </div>
+    <div class="user-chip">
+      <div class="dot"></div>
+      <span id="userDisplay" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Loading...</span>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Tasks</div>
+      <button class="nav-btn active" onclick="filterTasks('all',this)"><span class="nav-icon">📋</span> All Tasks</button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Recurrence</div>
+      <button class="nav-btn" onclick="filterTasks('daily',this)"><span class="nav-icon">🔄</span> Daily</button>
+      <button class="nav-btn" onclick="filterTasks('weekly',this)"><span class="nav-icon">📆</span> Weekly</button>
+      <button class="nav-btn" onclick="filterTasks('monthly',this)"><span class="nav-icon">📅</span> Monthly</button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Status</div>
+      <button class="nav-btn" onclick="filterTasks('pending',this)"><span class="nav-icon">⏳</span> Pending</button>
+      <button class="nav-btn" onclick="filterTasks('progress',this)"><span class="nav-icon">⚡</span> In Progress</button>
+      <button class="nav-btn" onclick="filterTasks('completed',this)"><span class="nav-icon">✅</span> Completed</button>
+    </div>
+    <div class="sidebar-footer">
+      <button class="nav-btn" onclick="exportCSV()"><span class="nav-icon">📥</span> Export CSV</button>
+      <button class="nav-btn" onclick="logout()"><span class="nav-icon">🚪</span> Logout</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <!-- Mobile Header -->
+    <div class="mobile-header">
+      <button class="hamburger" onclick="openSidebar()">☰</button>
+      <span style="font-weight:800;font-size:16px;">📊 Vikas MIS</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌙</button>
+        <button class="btn btn-primary btn-sm" onclick="enableNotifications()">🔔</button>
+      </div>
+    </div>
+
+    <!-- Top Bar (desktop) -->
+    <div class="top-bar">
+      <h1>📊 Vikas MIS <span class="tag">☁️ Cloud Synced</span></h1>
+      <div class="top-actions">
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌙 / ☀️</button>
+        <button class="btn btn-ghost btn-sm" onclick="testSystemNotification()">🧪 Test</button>
+        <button class="btn btn-primary btn-sm" onclick="enableNotifications()">🔔 Enable Alerts</button>
+      </div>
+    </div>
+
+    <div class="content-body">
+      <!-- Notif Status -->
+      <div id="notifStatus" class="notif-banner disabled">
+        <span id="notifIcon">⚠️</span>
+        <span id="notifText">Notifications disabled. Click "Enable Alerts" to receive reminders.</span>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card s-total"><div class="stat-value" id="totalTasks">0</div><div class="stat-label">Total</div></div>
+        <div class="stat-card s-pending"><div class="stat-value" id="pendingTasks">0</div><div class="stat-label">Pending</div></div>
+        <div class="stat-card s-done"><div class="stat-value" id="completedTasks">0</div><div class="stat-label">Done</div></div>
+        <div class="stat-card s-daily"><div class="stat-value" id="dailyTasks">0</div><div class="stat-label">Daily</div></div>
+        <div class="stat-card s-weekly"><div class="stat-value" id="weeklyTasks">0</div><div class="stat-label">Weekly</div></div>
+        <div class="stat-card s-monthly"><div class="stat-value" id="monthlyTasks">0</div><div class="stat-label">Monthly</div></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <h3>📈 Status Overview</h3>
+          <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>🔁 Recurrence Breakdown</h3>
+          <div class="chart-wrap"><canvas id="recurrenceChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Add Task Form -->
+      <div class="form-section">
+        <div class="form-title">➕ Add / Edit Task</div>
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <div class="form-group" style="grid-column:span 2">
+            <label>Task Name</label>
+            <input type="text" id="taskName" placeholder="e.g., Send WhatsApp Report">
+          </div>
+          <div class="form-group">
+            <label>Category</label>
+            <select id="taskCategory">
+              <option value="report">📄 Report</option>
+              <option value="data">🗂️ Data Entry</option>
+              <option value="meeting">👥 Meeting</option>
+              <option value="analysis">📈 Analysis</option>
+              <option value="other">✨ Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="taskPriority">
+              <option value="low">🟢 Low</option>
+              <option value="medium" selected>🟡 Medium</option>
+              <option value="high">🔴 High</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Recurrence</label>
+            <select id="taskRecurrence">
+              <option value="daily">🔄 Daily</option>
+              <option value="weekly">📆 Weekly</option>
+              <option value="monthly">📅 Monthly</option>
+              <option value="once">⚪ One-time</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Assignee</label>
+            <select id="taskAssignee" onchange="toggleCustomAssignee(this)">
+              <option value="self">👤 Me</option>
+              <option value="__custom__">✏️ Custom Name...</option>
+            </select>
+            <input type="text" id="customAssigneeName" placeholder="Name likhein..." style="display:none;margin-top:6px">
+          </div>
+        </div>
+        <div class="form-grid two">
+          <div class="form-group">
+            <label>Start Time</label>
+            <input type="time" id="startTime">
+          </div>
+          <div class="form-group">
+            <label>End Time</label>
+            <input type="time" id="endTime">
+          </div>
+        </div>
+        <div class="form-grid full">
+          <div class="form-group">
+            <label>Description (optional)</label>
+            <textarea id="taskDesc" placeholder="Add details..."></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" onclick="saveTask()">💾 Save Task</button>
+          <button class="btn btn-ghost" id="cancelBtn" onclick="cancelEdit()" style="display:none">❌ Cancel</button>
+        </div>
+        <div class="reminder-hint">⏰ Set Start & End time — reminder popup will appear every 2 min until you mark ✅ Complete</div>
+      </div>
+
+      <!-- Task List -->
+      <div class="filter-bar">
+        <span class="section-title">Tasks</span>
+        <button class="filter-btn active" onclick="filterTasks('all',this)">All</button>
+        <button class="filter-btn" onclick="filterTasks('daily',this)">🔄 Daily</button>
+        <button class="filter-btn" onclick="filterTasks('weekly',this)">📆 Weekly</button>
+        <button class="filter-btn" onclick="filterTasks('monthly',this)">📅 Monthly</button>
+        <button class="filter-btn" onclick="filterTasks('pending',this)">⏳ Pending</button>
+        <button class="filter-btn" onclick="filterTasks('completed',this)">✅ Done</button>
+      </div>
+
+      <div class="task-list" id="taskList">
+        <div class="empty-state"><div class="empty-icon">📋</div><h3>Loading tasks...</h3></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Remark Modal -->
+<div class="modal-overlay" id="remarkModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>📝 Add Pending Reason</h3>
+      <button class="modal-close" onclick="closeRemarkModal()">✕</button>
+    </div>
+    <input type="hidden" id="remarkTaskId">
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">Select a reason or write custom:</p>
+    <div class="remark-tags">
+      <span class="remark-tag" onclick="selectRemark(this)">Approval pending hai</span>
+      <span class="remark-tag" onclick="selectRemark(this)">Data nahi mila</span>
+      <span class="remark-tag" onclick="selectRemark(this)">Manager se confirm karna hai</span>
+      <span class="remark-tag" onclick="selectRemark(this)">System issue</span>
+      <span class="remark-tag" onclick="selectRemark(this)">Kal karunga</span>
+      <span class="remark-tag" onclick="selectRemark(this)">Waiting for reply</span>
+    </div>
+    <div class="form-group" style="margin-top:16px">
+      <label>Custom Reason</label>
+      <textarea id="customRemark" placeholder="Write your own reason..."></textarea>
+    </div>
+    <div class="form-actions" style="margin-top:16px">
+      <button class="btn btn-primary" onclick="saveRemark()">💾 Save</button>
+      <button class="btn btn-ghost" onclick="closeRemarkModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // Firebase Config
+  const firebaseConfig = {
+    apiKey: "AIzaSyDMIjKkBBxsNB2fuWEXWM-6GbHtFu9g6lA",
+    authDomain: "vikas-mis-online.firebaseapp.com",
+    projectId: "vikas-mis-online",
+    storageBucket: "vikas-mis-online.firebasestorage.app",
+    messagingSenderId: "901575364956",
+    appId: "1:901575364956:web:90190100b053313feaf199"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let currentUser = null, allUsers = [], tasks = [], currentFilter = 'all';
+  let selectedRemarkText = '', statusChart, recurrenceChart;
+  let reminderInterval, audioContext, isSignup = false, notificationsEnabled = false;
+  let tasksListenerUnsubscribe = null;
+
+  // --- AUTH ---
+  document.addEventListener('DOMContentLoaded', () => {
+    // Theme load
+    const saved = localStorage.getItem('vikasTheme');
+    if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+
+    auth.onAuthStateChanged(async user => {
+      if (user) {
+        currentUser = user;
+        console.log('✅ User logged in:', user.email);
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appScreen').style.display = 'block';
+        document.getElementById('userDisplay').textContent = user.email;
+        
+        // Load users first, then tasks
+        await loadUsers();
+        initCharts();
+        updateNotificationStatus();
+        setupTasksListener();
+        startReminderChecker();
+        
+        // Audio context init on first click
+        document.addEventListener('click', () => {
+          if (!audioContext) {
+            try {
+              audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            } catch(e) { console.log('Audio init failed:', e); }
+          }
+        }, { once: true });
+
+        // Restore from localStorage if Firestore fails temporarily
+        restoreTasksFromLocalStorage();
+
+      } else {
+        console.log('👋 User logged out');
+        currentUser = null;
+        if (tasksListenerUnsubscribe) tasksListenerUnsubscribe();
+        document.getElementById('loginScreen').style.display = 'flex';
+        document.getElementById('appScreen').style.display = 'none';
+        tasks = [];
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentUser) checkReminders();
+    });
+
+    // Service Worker for push notifications (optional)
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      navigator.serviceWorker.register('/firebase-messaging-sw.js')
+        .then(r => console.log('📡 SW registered:', r.scope))
+        .catch(e => console.log('📡 SW failed:', e));
+    }
+  });
+
+  function toggleAuthMode() {
+    isSignup = !isSignup;
+    document.getElementById('authBtn').textContent = isSignup ? '📝 Create Account' : '🚀 Login';
+    document.getElementById('authToggleText').innerHTML = isSignup
+      ? 'Already have account? <a onclick="toggleAuthMode()">Login</a>'
+      : 'New here? <a onclick="toggleAuthMode()">Create Account</a>';
+  }
+
+  async function handleAuth() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+    const err = document.getElementById('authError');
+    err.textContent = '';
+    
+    if (!email || !password) return err.textContent = '⚠️ Fill all fields';
+    
+    try {
+      if (isSignup) {
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        await db.collection('users').doc(cred.user.uid).set({ 
+          email, 
+          name: email.split('@')[0], 
+          createdAt: firebase.firestore.FieldValue.serverTimestamp() 
+        });
+        showToast('✅ Account created!', 'success');
+      } else {
+        await auth.signInWithEmailAndPassword(email, password);
+      }
+    } catch (e) { 
+      console.error('❌ Auth error:', e);
+      err.textContent = e.message.replace('Firebase: ', ''); 
+    }
+  }
+
+  function logout() { 
+    auth.signOut(); 
+    showToast('👋 Logged out', 'info'); 
+  }
+
+  // --- USERS ---
+  async function loadUsers() {
+    try {
+      const snap = await db.collection('users').get();
+      allUsers = [];
+      const sel = document.getElementById('taskAssignee');
+      sel.innerHTML = '<option value="self">👤 Me</option>';
+      
+      snap.forEach(doc => {
+        const u = doc.data(); 
+        allUsers.push(u.email);
+        if (u.email !== currentUser.email) {
+          const o = document.createElement('option');
+          o.value = u.email; o.textContent = `👥 ${u.name || u.email}`;
+          sel.appendChild(o);
+        }
+      });
+      
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__'; customOpt.textContent = '✏️ Custom Name...';
+      sel.appendChild(customOpt);
+      
+      console.log('👥 Loaded', allUsers.length, 'users');
+    } catch(e) {
+      console.error('❌ Load users error:', e);
+    }
+  }
+
+  function toggleCustomAssignee(sel) {
+    const customInput = document.getElementById('customAssigneeName');
+    if (sel.value === '__custom__') {
+      customInput.style.display = 'block';
+      customInput.focus();
+    } else {
+      customInput.style.display = 'none';
+      customInput.value = '';
+    }
+  }
+
+  // ✅ FIXED: Tasks listener with proper error handling
+  function setupTasksListener() {
+    if (tasksListenerUnsubscribe) tasksListenerUnsubscribe();
+    
+    // Query: Get tasks where current user is assignee OR assignedBy
+    tasksListenerUnsubscribe = db.collection('tasks')
+      .where('assignedBy', '==', currentUser.email)
+      .onSnapshot(
+        snap => {
+          tasks = [];
+          snap.forEach(doc => {
+            const data = doc.data();
+            // Ensure assignedBy is set for backward compatibility
+            if (!data.assignedBy) data.assignedBy = currentUser.email;
+            tasks.push({ id: doc.id, ...data });
+          });
+          
+          // Also fetch tasks assigned TO user (if different from assignedBy)
+          db.collection('tasks')
+            .where('assignee', '==', currentUser.email)
+            .where('assignedBy', '!=', currentUser.email)
+            .get()
+            .then(snap2 => {
+              snap2.forEach(doc => {
+                const exists = tasks.find(t => t.id === doc.id);
+                if (!exists) {
+                  const data = doc.data();
+                  tasks.push({ id: doc.id, ...data });
+                }
+              });
+              renderTasks();
+              updateStats();
+              backupTasksToLocalStorage();
+              console.log('📦 Loaded', tasks.length, 'tasks from Firestore');
+            })
+            .catch(e => console.log('Secondary query error (ok):', e.message));
+            
+          // Primary render for first query results
+          renderTasks();
+          updateStats();
+          backupTasksToLocalStorage();
+        },
+        error => {
+          console.error('🔥 Firestore Error:', error.code, error.message);
+          showToast('❌ Tasks load error: ' + error.message, 'error');
+          
+          // Fallback UI
+          document.getElementById('taskList').innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">🔐</div>
+              <h3>Access Issue</h3>
+              <p>${error.code === 'permission-denied' ? 'Firebase rules block access' : 'Connection problem'}</p>
+              <button class="btn btn-primary" onclick="location.reload()">🔄 Retry</button>
+            </div>`;
+            
+          // Try restore from localStorage
+          restoreTasksFromLocalStorage();
+        }
+      );
+  }
+
+  // --- SAVE TASK ---
+  async function saveTask() {
+    try {
+      const id = document.getElementById('editId').value;
+      const name = document.getElementById('taskName').value.trim();
+      if (!name) return showToast('⚠️ Enter task name', 'warning');
+      
+      const start = document.getElementById('startTime').value;
+      const end = document.getElementById('endTime').value;
+      if (start && end && timeToMin(end) <= timeToMin(start)) {
+        return showToast('⚠️ End time must be after start', 'warning');
+      }
+      
+      const assigneeVal = document.getElementById('taskAssignee').value;
+      let assignee;
+      if (assigneeVal === 'self') {
+        assignee = currentUser.email;
+      } else if (assigneeVal === '__custom__') {
+        const customName = document.getElementById('customAssigneeName').value.trim();
+        if (!customName) return showToast('⚠️ Custom assignee ka naam likhein', 'warning');
+        assignee = customName;
+      } else {
+        assignee = assigneeVal;
+      }
+      
+      const taskData = {
+        text: name,
+        category: document.getElementById('taskCategory').value,
+        priority: document.getElementById('taskPriority').value,
+        recurrence: document.getElementById('taskRecurrence').value,
+        startTime: start || null,
+        endTime: end || null,
+        description: document.getElementById('taskDesc').value.trim(),
+        assignee: assignee,
+        assignedBy: currentUser.email,  // ✅ CRITICAL: Always set this
+        status: id ? undefined : 'pending',
+        remark: id ? undefined : [],
+        lastNotifiedAt: id ? undefined : null,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      if (id) {
+        await db.collection('tasks').doc(id).update(taskData);
+        showToast('✅ Task updated!', 'success');
+      } else {
+        taskData.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        await db.collection('tasks').add(taskData);
+        showToast('✅ Task added!', 'success');
+      }
+      
+      clearForm();
+      // Tasks will auto-update via onSnapshot
+      console.log('💾 Task saved successfully');
+      
+    } catch (e) {
+      console.error('❌ Save Error:', e);
+      showToast('❌ ' + e.message, 'error');
+      if (e.code === 'permission-denied') {
+        showToast('🔐 Check Firebase Security Rules!', 'error');
+      }
+    }
+  }
+
+  function editTask(id) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+    
+    document.getElementById('editId').value = t.id;
+    document.getElementById('taskName').value = t.text || '';
+    document.getElementById('taskCategory').value = t.category || 'report';
+    document.getElementById('taskPriority').value = t.priority || 'medium';
+    document.getElementById('taskRecurrence').value = t.recurrence || 'daily';
+    document.getElementById('startTime').value = t.startTime || '';
+    document.getElementById('endTime').value = t.endTime || '';
+    document.getElementById('taskDesc').value = t.description || '';
+    
+    // Handle assignee display
+    const sel = document.getElementById('taskAssignee');
+    if (allUsers.includes(t.assignee) && t.assignee !== currentUser.email) {
+      sel.value = t.assignee;
+    } else if (t.assignee === currentUser.email) {
+      sel.value = 'self';
+    } else {
+      sel.value = '__custom__';
+      document.getElementById('customAssigneeName').value = t.assignee;
+      document.getElementById('customAssigneeName').style.display = 'block';
+    }
+    
+    document.getElementById('cancelBtn').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('✏️ Editing: ' + t.text, 'info');
+  }
+
+  async function deleteTask(id) {
+    if (confirm('🗑️ Delete permanently?')) {
+      try { 
+        await db.collection('tasks').doc(id).delete(); 
+        showToast('✅ Deleted', 'success'); 
+      } catch (e) { 
+        console.error('❌ Delete error:', e);
+        showToast('❌ ' + e.message, 'error'); 
+      }
+    }
+  }
+
+  async function updateStatus(id, newStatus) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    
+    const now = new Date();
+    const updates = { 
+      status: newStatus, 
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp() 
+    };
+
+    if (newStatus === 'completed') {
+      updates.completedAt = firebase.firestore.FieldValue.serverTimestamp();
+      updates.lastNotifiedAt = null;
+      updates.overdueReminderCount = 0;
+      updates.lastOverdueAt = null;
+      updates.postCompleteMs = now.getTime() + 30 * 60000;
+      updates.postCompleteReminderSent = false;
+
+      if (task.recurrence === 'daily') {
+        const next = new Date(now); next.setDate(next.getDate() + 1); next.setHours(0, 0, 0, 0);
+        updates.resetAt = next.getTime();
+      } else if (task.recurrence === 'weekly') {
+        const next = new Date(now); next.setDate(next.getDate() + 7); next.setHours(0, 0, 0, 0);
+        updates.resetAt = next.getTime();
+      } else if (task.recurrence === 'monthly') {
+        const next = new Date(now); next.setMonth(next.getMonth() + 1); next.setDate(1); next.setHours(0, 0, 0, 0);
+        updates.resetAt = next.getTime();
+      } else {
+        updates.resetAt = null;
+      }
+    }
+
+    if (task.status === 'pending' && newStatus !== 'pending') {
+      updates.remark = firebase.firestore.FieldValue.arrayUnion(`✅ Status → ${newStatus} at ${now.toLocaleTimeString()}`);
+    }
+
+    try {
+      await db.collection('tasks').doc(id).update(updates);
+      if (newStatus === 'completed') {
+        document.querySelectorAll(`.win-notif[data-tid="${id}"]`).forEach(n => n.remove());
+        if (task.recurrence !== 'once') {
+          const labels = { daily: 'kal subah', weekly: '7 din baad', monthly: 'agle mahine' };
+          showToast(`✅ Complete! ${labels[task.recurrence] || ''} reset ho jaayega 🔄`, 'success');
+        } else {
+          showToast('✅ Marked complete!', 'success');
+        }
+      }
+    } catch (e) { 
+      console.error('❌ Status update error:', e);
+      showToast('❌ ' + e.message, 'error'); 
+    }
+  }
+
+  // --- REMARK ---
+  function addRemark(id) {
+    document.getElementById('remarkTaskId').value = id;
+    document.getElementById('remarkModal').classList.add('open');
+    selectedRemarkText = '';
+    document.querySelectorAll('.remark-tag').forEach(t => t.classList.remove('sel'));
+    document.getElementById('customRemark').value = '';
+  }
+  function selectRemark(el) {
+    document.querySelectorAll('.remark-tag').forEach(t => t.classList.remove('sel'));
+    el.classList.add('sel'); selectedRemarkText = el.textContent;
+  }
+  async function saveRemark() {
+    const id = document.getElementById('remarkTaskId').value;
+    const remark = document.getElementById('customRemark').value.trim() || selectedRemarkText;
+    if (!remark) return showToast('⚠️ Select/write reason', 'warning');
+    try {
+      await db.collection('tasks').doc(id).update({ 
+        remark: firebase.firestore.FieldValue.arrayUnion(remark) 
+      });
+      showToast('✅ Reason saved!', 'success'); 
+      closeRemarkModal();
+    } catch (e) { 
+      console.error('❌ Remark error:', e);
+      showToast('❌ ' + e.message, 'error'); 
+    }
+  }
+  function closeRemarkModal() { document.getElementById('remarkModal').classList.remove('open'); }
+  function cancelEdit() { clearForm(); }
+  
+  function clearForm() {
+    document.getElementById('editId').value = '';
+    document.getElementById('taskName').value = '';
+    document.getElementById('taskDesc').value = '';
+    document.getElementById('startTime').value = '';
+    document.getElementById('endTime').value = '';
+    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('taskAssignee').value = 'self';
+    document.getElementById('customAssigneeName').value = '';
+    document.getElementById('customAssigneeName').style.display = 'none';
+  }
+
+  // --- FILTER ---
+  function filterTasks(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn, .nav-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderTasks();
+  }
+
+  // --- RENDER ---
+  function renderTasks() {
+    const c = document.getElementById('taskList');
+    
+    // ✅ FIXED: Show tasks where user is assignee OR assignedBy
+    let f = tasks.filter(t => {
+      const email = currentUser?.email;
+      return t.assignee === email || t.assignedBy === email;
+    });
+    
+    if (currentFilter !== 'all') {
+      if (['daily','weekly','monthly','once'].includes(currentFilter)) {
+        f = f.filter(t => t.recurrence === currentFilter);
+      } else if (currentFilter === 'completed') {
+        f = f.filter(t => t.status === 'completed');
+      } else if (currentFilter === 'pending') {
+        f = f.filter(t => t.status !== 'completed');
+      } else {
+        f = f.filter(t => t.status === currentFilter);
+      }
+    }
+    
+    if (!f.length) {
+      c.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <h3>${tasks.length ? 'No matching tasks' : 'No tasks found'}</h3>
+          <p>${tasks.length ? 'Filter change karein' : 'Add a new task to get started'}</p>
+          ${tasks.length ? `<button class="btn btn-ghost" onclick="filterTasks('all')">🔄 Show All</button>` : ''}
+        </div>`;
+      return;
+    }
+    
+    const now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
+    
+    c.innerHTML = f.map(t => {
+      const sMin = t.startTime ? timeToMin(t.startTime) : null;
+      const eMin = t.endTime ? timeToMin(t.endTime) : null;
+      let tStatus = '', tBadge = '';
+      
+      if (t.startTime && t.endTime) {
+        if (cur < sMin) { tStatus = 'upcoming'; tBadge = `<span class="badge b-upcoming">⏳ Upcoming</span>`; }
+        else if (cur >= sMin && cur < eMin) { tStatus = 'active'; tBadge = `<span class="badge b-active">🔔 NOW</span>`; }
+        else { tStatus = 'passed'; tBadge = `<span class="badge b-passed">⚠️ Passed</span>`; }
+      }
+      
+      const remarks = Array.isArray(t.remark) ? t.remark : (t.remark ? [t.remark] : []);
+      const remarkHTML = remarks.slice(-3).map(r => `<div class="remark-pill">📌 ${r}</div>`).join('');
+      
+      let resetBadge = '';
+      if (t.status === 'completed' && t.resetAt && t.recurrence !== 'once') {
+        const resetDate = new Date(typeof t.resetAt === 'number' ? t.resetAt : (t.resetAt?.toDate?.() || t.resetAt));
+        const resetStr = resetDate.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        resetBadge = `<span class="badge" style="background:rgba(6,182,212,0.15);color:#06b6d4;border:1px solid rgba(6,182,212,0.3)">🔄 Resets: ${resetStr}</span>`;
+      }
+      
+      const statusBadge = t.status === 'completed' ? `<span class="badge b-done">✅ Done</span>` :
+                          t.status === 'progress' ? `<span class="badge b-progress">⚡ Progress</span>` :
+                          `<span class="badge b-pending">⏳ Pending</span>`;
+      
+      return `<div class="task-card ${tStatus === 'active' && t.status !== 'completed' ? 'active-now' : ''} ${t.status === 'completed' ? 'done-card' : ''}" id="task-${t.id}">
+        <div class="task-left">
+          <div class="task-title-row">
+            <span class="task-title">${t.text || 'Untitled'}</span>
+            ${statusBadge}
+            ${tBadge}
+            ${resetBadge}
+            <span class="badge b-${t.priority || 'medium'}">${t.priority || 'medium'}</span>
+            <span class="badge b-${t.recurrence || 'once'}">${t.recurrence || 'once'}</span>
+          </div>
+          <div class="task-meta-row">
+            <span>📁 ${t.category || 'other'}</span>
+            <span class="sep">•</span>
+            <span>👤 ${t.assignedBy === currentUser.email ? 'You' : (t.assignedBy || 'Unknown')} → <b>${t.assignee === currentUser.email ? 'Me' : (t.assignee || 'Unassigned')}</b></span>
+            ${t.startTime ? `<span class="sep">•</span><span>⏰ ${t.startTime} – ${t.endTime}</span>` : ''}
+          </div>
+          ${remarks.length ? `<div class="task-remarks">${remarkHTML}</div>` : ''}
+        </div>
+        <div class="task-right">
+          <select class="status-select" onchange="updateStatus('${t.id}',this.value)">
+            <option value="pending" ${t.status==='pending'?'selected':''}>⏳ Pending</option>
+            <option value="progress" ${t.status==='progress'?'selected':''}>⚡ Progress</option>
+            <option value="completed" ${t.status==='completed'?'selected':''}>✅ Done</option>
+          </select>
+          <div class="task-btns">
+            ${t.status === 'pending' ? `<button class="btn btn-sm btn-warning" onclick="addRemark('${t.id}')">📝</button>` : ''}
+            <button class="btn btn-sm btn-ghost" onclick="editTask('${t.id}')">✏️</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteTask('${t.id}')">🗑️</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // --- STATS ---
+  function updateStats() {
+    const my = tasks.filter(t => t.assignee === currentUser?.email || t.assignedBy === currentUser?.email);
+    document.getElementById('totalTasks').textContent = my.length;
+    document.getElementById('pendingTasks').textContent = my.filter(t => t.status === 'pending').length;
+    document.getElementById('completedTasks').textContent = my.filter(t => t.status === 'completed').length;
+    document.getElementById('dailyTasks').textContent = my.filter(t => t.recurrence === 'daily').length;
+    document.getElementById('weeklyTasks').textContent = my.filter(t => t.recurrence === 'weekly').length;
+    document.getElementById('monthlyTasks').textContent = my.filter(t => t.recurrence === 'monthly').length;
+    
+    if (statusChart) { 
+      statusChart.data.datasets[0].data = [
+        my.filter(t=>t.status==='pending').length, 
+        my.filter(t=>t.status==='progress').length, 
+        my.filter(t=>t.status==='completed').length
+      ]; 
+      statusChart.update(); 
+    }
+    if (recurrenceChart) { 
+      recurrenceChart.data.datasets[0].data = [
+        my.filter(t=>t.recurrence==='daily').length, 
+        my.filter(t=>t.recurrence==='weekly').length, 
+        my.filter(t=>t.recurrence==='monthly').length, 
+        my.filter(t=>t.recurrence==='once').length
+      ]; 
+      recurrenceChart.update(); 
+    }
+  }
+
+  function timeToMin(t) { if (!t) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+
+  // --- REMINDER SYSTEM ---
+  function startReminderChecker() {
+    if (reminderInterval) clearInterval(reminderInterval);
+    reminderInterval = setInterval(checkReminders, 30000);
+    checkReminders();
+    
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') setTimeout(checkReminders, 500);
+    });
+  }
+
+  function toMs(val) {
+    if (!val) return null;
+    if (typeof val.toDate === 'function') return val.toDate().getTime();
+    if (val instanceof Date) return val.getTime();
+    if (typeof val === 'number') return val;
+    return null;
+  }
+
+  function checkReminders() {
+    if (!currentUser || !tasks.length) return;
+    const now = new Date();
+    const nowMs = now.getTime();
+    const cur = now.getHours() * 60 + now.getMinutes();
+    const today = now.toDateString();
+
+    tasks.forEach(task => {
+      if (task.assignee !== currentUser.email && task.assignedBy !== currentUser.email) return;
+      if (!task.startTime || !task.endTime) return;
+
+      const sMin = timeToMin(task.startTime);
+      const eMin = timeToMin(task.endTime);
+
+      // AUTO RESET
+      if (task.status === 'completed' && task.recurrence !== 'once') {
+        const resetMs = toMs(task.resetAt);
+        if (resetMs && nowMs >= resetMs) {
+          db.collection('tasks').doc(task.id).update({
+            status: 'pending', remark: [], resetAt: null, lastNotifiedAt: null,
+            overdueReminderCount: 0, lastOverdueAt: null, postCompleteMs: null,
+            postCompleteReminderSent: false, completedAt: null,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(() => {});
+          return;
+        }
+      }
+
+      // POST-COMPLETE REMINDER
+      if (task.status === 'completed') {
+        const postMs = toMs(task.postCompleteMs);
+        if (postMs && !task.postCompleteReminderSent && nowMs >= postMs) {
+          triggerAlert(task, 'post_complete');
+          db.collection('tasks').doc(task.id).update({ postCompleteReminderSent: true }).catch(() => {});
+        }
+        return;
+      }
+
+      // PHASE 1: During time window
+      if (cur >= sMin && cur < eMin) {
+        const lastMs = toMs(task.lastNotifiedAt);
+        const diffMs = lastMs ? (nowMs - lastMs) : Infinity;
+        if (diffMs >= 120000) {
+          triggerAlert(task, 'active');
+          db.collection('tasks').doc(task.id).update({
+            lastNotifiedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(() => {});
+        }
+      }
+      // PHASE 2: After deadline
+      else if (cur > eMin) {
+        const lastMs = toMs(task.lastOverdueAt);
+        const lastDay = lastMs ? new Date(lastMs).toDateString() : null;
+        const diffMs = lastMs ? (nowMs - lastMs) : Infinity;
+
+        if (lastDay && lastDay !== today) {
+          db.collection('tasks').doc(task.id).update({ overdueReminderCount: 0, lastOverdueAt: null }).catch(() => {});
+          return;
+        }
+        if (!lastMs || lastDay !== today || diffMs >= 120000) {
+          triggerAlert(task, 'overdue');
+          db.collection('tasks').doc(task.id).update({
+            overdueReminderCount: firebase.firestore.FieldValue.increment(1),
+            lastOverdueAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(() => {});
+        }
+      }
+    });
+  }
+
+  function triggerAlert(task, phase = 'active', overdueCount = 0) {
+    if (audioContext) playSound();
+
+    if (phase === 'post_complete') {
+      showToast(`🔔 CHECK-IN: "${task.text}" complete hai? 30 min ho gaye ✅`, 'info');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`🔔 30min Check-In: ${task.text}`, {
+          body: `Aapne is task ko complete kiya tha.\nSab theek hai? 👍`,
+          tag: `vikas-post-${task.id}`, requireInteraction: false
+        });
+      }
+      showWinNotif(task, 'post_complete', 0);
+      return;
+    }
+
+    if (phase === 'active') {
+      showToast(`🔔 REMINDER: ${task.text} (${task.startTime}–${task.endTime})`, 'warning');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`🔔 ${task.text}`, {
+          body: `⏰ ${task.startTime} – ${task.endTime}\nComplete karein!`,
+          tag: `vikas-${task.id}`, requireInteraction: true
+        });
+      }
+      showWinNotif(task, 'active', 0);
+    } else if (phase === 'overdue') {
+      const remaining = 4 - overdueCount;
+      showToast(`⚠️ OVERDUE (${overdueCount}/4): ${task.text} — deadline ${task.endTime} nikal gaya!`, 'error');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`⚠️ Overdue ${overdueCount}/4: ${task.text}`, {
+          body: `Deadline ${task.endTime} nikal gaya!\n${remaining > 0 ? remaining + ' reminders baaki hain' : 'Ab 30 min baad final reminder aayega!'}`,
+          tag: `vikas-overdue-${task.id}`, requireInteraction: true
+        });
+      }
+      showWinNotif(task, 'overdue', overdueCount);
+    } else if (phase === 'final') {
+      showToast(`🔴 FINAL REMINDER: ${task.text} — abhi bhi pending hai!`, 'error');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`🔴 FINAL REMINDER: ${task.text}`, {
+          body: `Yeh aakhri reminder hai!\nTask abhi bhi incomplete hai. Complete karein!`,
+          tag: `vikas-final-${task.id}`, requireInteraction: true
+        });
+      }
+      showWinNotif(task, 'final', 0);
+    }
+  }
+
+  function playSound() {
+    try {
+      const o = audioContext.createOscillator(), g = audioContext.createGain();
+      o.connect(g); g.connect(audioContext.destination);
+      o.frequency.value = 880; o.type = 'sine';
+      g.gain.setValueAtTime(0.3, audioContext.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+      o.start(); o.stop(audioContext.currentTime + 0.5);
+    } catch (e) {}
+  }
+
+  function showWinNotif(task, phase = 'active', overdueCount = 0) {
+    document.querySelectorAll(`.win-notif[data-tid="${task.id}"]`).forEach(n => n.remove());
+    const d = document.createElement('div');
+    d.className = 'win-notif'; d.setAttribute('data-tid', task.id);
+
+    let headerColor, icon, titleText, msgText;
+
+    if (phase === 'active') {
+      headerColor = '#6366f1'; icon = '🔔';
+      titleText = task.text;
+      msgText = `⏰ ${task.startTime} – ${task.endTime}<br><span style="color:#9898b0">Complete karein reminder band hogi</span>`;
+    } else if (phase === 'overdue') {
+      headerColor = '#ef4444'; icon = '⚠️';
+      titleText = `⚠️ OVERDUE: ${task.text}`;
+      msgText = `Deadline <b>${task.endTime}</b> nikal gaya!<br><span style="color:#f59e0b">Har 2 min mein reminder aayega jab tak complete nahi karte</span>`;
+    } else if (phase === 'final') {
+      headerColor = '#ef4444'; icon = '🔴';
+      titleText = `FINAL REMINDER: ${task.text}`;
+      msgText = `<span style="color:#ef4444">Yeh aakhri reminder hai!</span><br>Task abhi bhi incomplete hai.`;
+    } else if (phase === 'post_complete') {
+      headerColor = '#10b981'; icon = '✅';
+      titleText = `30min Check-In: ${task.text}`;
+      msgText = `<span style="color:#10b981">Task complete hua tha.</span><br>Sab kuch theek hai? 👍`;
+    }
+
+    const isPostComplete = phase === 'post_complete';
+    d.innerHTML = `<div class="win-head">
+        <div class="win-app" style="color:${headerColor}">🔔 Vikas MIS</div>
+        <button class="win-close" onclick="this.closest('.win-notif').remove()">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="win-icon">${icon}</div>
+        <div><div class="win-title">${titleText}</div><div class="win-msg">${msgText}</div></div>
+      </div>
+      <div class="win-btns">
+        ${isPostComplete
+          ? `<button class="win-btn done" onclick="this.closest('.win-notif').remove()">👍 OK, Theek Hai</button>`
+          : `<button class="win-btn done" onclick="markDoneNotif('${task.id}')">✅ Complete</button>
+             <button class="win-btn snooze" onclick="snoozeNotif('${task.id}')">⏰ Snooze 5min</button>`
+        }
+      </div>`;
+    document.body.appendChild(d);
+  }
+
+  function markDoneNotif(id) { updateStatus(id, 'completed'); document.querySelectorAll(`.win-notif[data-tid="${id}"]`).forEach(n => n.remove()); }
+  function snoozeNotif(id) {
+    db.collection('tasks').doc(id).update({ lastNotifiedAt: new Date(Date.now() + 300000) });
+    document.querySelectorAll(`.win-notif[data-tid="${id}"]`).forEach(n => n.remove());
+    showToast('⏰ Snoozed 5 min', 'info');
+  }
+
+  // --- CHARTS ---
+  function initCharts() {
+    const chartDefaults = { responsive: true, maintainAspectRatio: false };
+    const gridColor = 'rgba(255,255,255,0.05)';
+    
+    statusChart = new Chart(document.getElementById('statusChart').getContext('2d'), {
+      type: 'doughnut',
+      data: { labels: ['Pending','Progress','Completed'], datasets: [{ data: [0,0,0], backgroundColor: ['#f59e0b','#6366f1','#10b981'], borderWidth: 0, hoverOffset: 6 }] },
+      options: { ...chartDefaults, plugins: { legend: { position: 'bottom', labels: { color: '#9898b0', padding: 16, usePointStyle: true } } }, cutout: '65%' }
+    });
+    
+    recurrenceChart = new Chart(document.getElementById('recurrenceChart').getContext('2d'), {
+      type: 'bar',
+      data: { labels: ['Daily','Weekly','Monthly','Once'], datasets: [{ label: 'Tasks', data: [0,0,0,0], backgroundColor: ['#06b6d4','#8b5cf6','#f59e0b','#64748b'], borderRadius: 8, borderSkipped: false }] },
+      options: { ...chartDefaults, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1, color: '#9898b0' }, grid: { color: gridColor } }, x: { grid: { display: false }, ticks: { color: '#9898b0' } } } }
+    });
+  }
+
+  // --- NOTIFICATIONS ---
+  function updateNotificationStatus() {
+    const s = document.getElementById('notifStatus'), icon = document.getElementById('notifIcon'), text = document.getElementById('notifText');
+    if (!('Notification' in window)) { s.className = 'notif-banner disabled'; icon.textContent = '❌'; text.textContent = 'Browser does not support notifications'; }
+    else if (Notification.permission === 'granted') { s.className = 'notif-banner enabled'; icon.textContent = '✅'; text.textContent = '✅ Desktop alerts enabled! Reminders will pop up.'; }
+    else if (Notification.permission === 'denied') { s.className = 'notif-banner disabled'; icon.textContent = '🔒'; text.textContent = 'Blocked. Go to browser settings → Site Settings → Notifications to allow.'; }
+    else { s.className = 'notif-banner disabled'; icon.textContent = '⚠️'; text.textContent = 'Click "Enable Alerts" to receive desktop notifications.'; }
+  }
+
+  async function enableNotifications() {
+    if (Notification.permission === 'granted') { notificationsEnabled = true; showToast('✅ Already enabled!', 'success'); return; }
+    if (!('Notification' in window)) return showToast('❌ Not supported', 'error');
+    const perm = await Notification.requestPermission();
+    updateNotificationStatus();
+    if (perm === 'granted') { notificationsEnabled = true; showToast('✅ Alerts enabled!', 'success'); }
+    else showToast('⚠️ Permission denied', 'warning');
+  }
+
+  function testSystemNotification() {
+    if (Notification.permission !== 'granted') return showToast('⚠️ Enable first', 'warning');
+    new Notification('🧪 Test Alert', { body: 'Vikas MIS notifications are working!' });
+    showWinNotif({ text: 'Test Reminder', startTime: '10:00', endTime: '10:30', id: 'test', assignee: currentUser?.email, assignedBy: currentUser?.email });
+    showToast('🧪 Test sent!', 'success');
+  }
+
+  // --- UI HELPERS ---
+  function showToast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = `toast show ${type}`;
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
+  function toggleTheme() {
+    const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+    document.documentElement.setAttribute('data-theme', isDark ? 'light' : '');
+    localStorage.setItem('vikasTheme', isDark ? 'light' : 'dark');
+  }
+
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('mobileOverlay').classList.add('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('mobileOverlay').classList.remove('open');
+  }
+
+  function exportCSV() {
+    if (!tasks.length) return showToast('⚠️ No tasks', 'error');
+    let csv = 'ID,Task,Category,Priority,Recurrence,Status,Start,End,Assignee,AssignedBy,Remark\n';
+    tasks.filter(t => t.assignee === currentUser?.email || t.assignedBy === currentUser?.email).forEach(t => {
+      const r = Array.isArray(t.remark) ? t.remark.join('; ') : (t.remark || '');
+      csv += `${t.id},"${(t.text||'').replace(/"/g,'""')}",${t.category||''},${t.priority||''},${t.recurrence||''},${t.status||''},${t.startTime||''},${t.endTime||''},"${t.assignee||''}","${t.assignedBy||''}","${r.replace(/"/g,'""')}"\n`;
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8;'}));
+    a.download = `Vikas_MIS_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    showToast('✅ Exported!', 'success');
+  }
+
+  // ✅ LocalStorage Backup Functions
+  function backupTasksToLocalStorage() {
+    try {
+      const myTasks = tasks.filter(t => 
+        t.assignee === currentUser?.email || t.assignedBy === currentUser?.email
+      );
+      localStorage.setItem('vikas_tasks_backup', JSON.stringify({
+        tasks: myTasks,
+        timestamp: Date.now(),
+        userEmail: currentUser?.email
+      }));
+    } catch(e) { console.log('💾 Backup failed:', e); }
+  }
+
+  function restoreTasksFromLocalStorage() {
+    try {
+      const backup = localStorage.getItem('vikas_tasks_backup');
+      if (backup && currentUser) {
+        const data = JSON.parse(backup);
+        // Only restore if backup is from same user and < 24 hours old
+        if (data.userEmail === currentUser.email && (Date.now() - data.timestamp) < 24*60*60*1000) {
+          // Merge with Firestore tasks (avoid duplicates)
+          const existingIds = new Set(tasks.map(t => t.id));
+          data.tasks.forEach(t => {
+            if (!existingIds.has(t.id)) {
+              tasks.push(t);
+            }
+          });
+          renderTasks();
+          updateStats();
+          console.log('📦 Restored', data.tasks.length, 'tasks from local backup');
+        }
+      }
+    } catch(e) { console.log('🔄 Restore failed:', e); }
+  }
+
+</script>
+</body>
+</html>
